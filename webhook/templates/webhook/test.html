@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Webhook Chat Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        
+        input, select, textarea, button {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        
+        button:hover {
+            background-color: #0056b3;
+        }
+        
+        .response {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 15px;
+            white-space: pre-wrap;
+            font-family: monospace;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .success {
+            border-color: #28a745;
+            background-color: #d4edda;
+        }
+        
+        .error {
+            border-color: #dc3545;
+            background-color: #f8d7da;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        
+        h2 {
+            color: #007bff;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 10px;
+        }
+        
+        .endpoints {
+            background: #e9ecef;
+            border-radius: 4px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+        
+        .endpoint {
+            background: white;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            border-left: 4px solid #007bff;
+        }
+    </style>
+</head>
+<body>
+    <h1>🚀 Webhook Chat Test</h1>
+    
+    <div class="container">
+        <!-- Formulario para enviar webhook -->
+        <div class="card">
+            <h2>📤 Enviar Webhook</h2>
+            <form id="webhookForm">
+                <div class="form-group">
+                    <label for="eventType">Tipo de Evento:</label>
+                    <select id="eventType" name="event_type" required>
+                        <option value="message_received">Mensaje Recibido</option>
+                        <option value="user_joined">Usuario Se Unió</option>
+                        <option value="user_left">Usuario Se Fue</option>
+                        <option value="typing_start">Empezó a Escribir</option>
+                        <option value="typing_stop">Dejó de Escribir</option>
+                        <option value="custom">Evento Personalizado</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="chatRoomId">Sala de Chat ID:</label>
+                    <select id="chatRoomId" name="chat_room_id" required>
+                        {% for room in chat_rooms %}
+                        <option value="{{ room.id }}">{{ room.name }}</option>
+                        {% empty %}
+                        <option value="1">Sala Principal (crear primero)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="senderName">Nombre del Remitente:</label>
+                    <input type="text" id="senderName" name="sender_name" value="Usuario Test" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="senderEmail">Email del Remitente:</label>
+                    <input type="email" id="senderEmail" name="sender_email" value="test@example.com">
+                </div>
+                
+                <div class="form-group">
+                    <label for="messageContent">Contenido del Mensaje:</label>
+                    <textarea id="messageContent" name="message_content" rows="3" placeholder="Escribe tu mensaje aquí...">¡Hola! Este es un mensaje de prueba del webhook.</textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="messageType">Tipo de Mensaje:</label>
+                    <select id="messageType" name="message_type">
+                        <option value="text">Texto</option>
+                        <option value="image">Imagen</option>
+                        <option value="file">Archivo</option>
+                        <option value="webhook">Webhook</option>
+                    </select>
+                </div>
+                
+                <button type="submit">🚀 Enviar Webhook</button>
+            </form>
+            
+            <div id="webhookResponse" class="response" style="display: none;"></div>
+        </div>
+        
+        <!-- Formulario para crear sala -->
+        <div class="card">
+            <h2>🏠 Crear Sala de Chat</h2>
+            <form id="roomForm">
+                <div class="form-group">
+                    <label for="roomName">Nombre de la Sala:</label>
+                    <input type="text" id="roomName" name="name" value="Sala Principal" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="roomDescription">Descripción:</label>
+                    <textarea id="roomDescription" name="description" rows="2" placeholder="Descripción de la sala...">Sala principal para pruebas de webhook</textarea>
+                </div>
+                
+                <button type="submit">🏠 Crear Sala</button>
+            </form>
+            
+            <div id="roomResponse" class="response" style="display: none;"></div>
+        </div>
+    </div>
+    
+    <!-- Información de endpoints -->
+    <div class="endpoints">
+        <h2>📋 Endpoints Disponibles</h2>
+        <div class="endpoint">
+            <strong>POST /webhook/receive/</strong> - Recibir webhooks
+        </div>
+        <div class="endpoint">
+            <strong>GET/POST /api/chat-rooms/</strong> - Gestionar salas de chat
+        </div>
+        <div class="endpoint">
+            <strong>GET/POST /api/messages/</strong> - Gestionar mensajes
+        </div>
+        <div class="endpoint">
+            <strong>GET /api/chat-rooms/{id}/messages/</strong> - Mensajes de una sala
+        </div>
+        <div class="endpoint">
+            <strong>POST /api/send-message/</strong> - Enviar mensaje directamente
+        </div>
+        <div class="endpoint">
+            <strong>GET /api/webhook-events/</strong> - Ver eventos de webhook
+        </div>
+    </div>
+
+    <script>
+        // Función para enviar webhook
+        document.getElementById('webhookForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const data = Object.fromEntries(formData.entries());
+            
+            // Convertir chat_room_id a número
+            data.chat_room_id = parseInt(data.chat_room_id);
+            
+            const responseDiv = document.getElementById('webhookResponse');
+            responseDiv.style.display = 'block';
+            responseDiv.textContent = 'Enviando webhook...';
+            responseDiv.className = 'response';
+            
+            try {
+                const response = await fetch('/webhook/receive/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    responseDiv.textContent = 'Respuesta:\n' + JSON.stringify(result, null, 2);
+                    responseDiv.className = 'response success';
+                } else {
+                    responseDiv.textContent = 'Error:\n' + JSON.stringify(result, null, 2);
+                    responseDiv.className = 'response error';
+                }
+            } catch (error) {
+                responseDiv.textContent = 'Error de conexión:\n' + error.message;
+                responseDiv.className = 'response error';
+            }
+        });
+        
+        // Función para crear sala
+        document.getElementById('roomForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const data = Object.fromEntries(formData.entries());
+            
+            const responseDiv = document.getElementById('roomResponse');
+            responseDiv.style.display = 'block';
+            responseDiv.textContent = 'Creando sala...';
+            responseDiv.className = 'response';
+            
+            try {
+                const response = await fetch('/api/chat-rooms/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    responseDiv.textContent = 'Sala creada:\n' + JSON.stringify(result, null, 2);
+                    responseDiv.className = 'response success';
+                    
+                    // Actualizar el select de salas
+                    const select = document.getElementById('chatRoomId');
+                    const option = document.createElement('option');
+                    option.value = result.id;
+                    option.textContent = result.name;
+                    select.appendChild(option);
+                    select.value = result.id;
+                } else {
+                    responseDiv.textContent = 'Error:\n' + JSON.stringify(result, null, 2);
+                    responseDiv.className = 'response error';
+                }
+            } catch (error) {
+                responseDiv.textContent = 'Error de conexión:\n' + error.message;
+                responseDiv.className = 'response error';
+            }
+        });
+    </script>
+</body>
+</html>
